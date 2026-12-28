@@ -970,21 +970,23 @@ public static unsafe class OmniBufSimd
             }
         }
 
-        if (Vector64.IsHardwareAccelerated && len >= 8)
+        if (Vector128.IsHardwareAccelerated && len >= 8)
         {
-            Vector64<byte> v0 = Vector64.Load(src);
-            Vector64<byte> v1 = Vector64.Load(src + len - 8);
-            if (Vector64.LessThanAny((v0 | v1).AsSByte(), Vector64<sbyte>.Zero))
+            ulong lo64 = *(ulong*)src;
+            ulong hi64 = *(ulong*)(src + len - 8);
+            if (((lo64 | hi64) & 0x8080_8080_8080_8080UL) != 0UL)
             {
                 return false;
             }
 
-            Vector128.WidenLower(v0.ToVector128Unsafe()).StoreUnsafe(ref d, 0);
-            Vector128.WidenLower(v1.ToVector128Unsafe()).StoreUnsafe(ref d, (nuint)(len - 8));
+            Vector128<byte> v0 = Vector128.CreateScalarUnsafe(lo64).AsByte();
+            Vector128<byte> v1 = Vector128.CreateScalarUnsafe(hi64).AsByte();
+            Vector128.WidenLower(v0).StoreUnsafe(ref d, 0);
+            Vector128.WidenLower(v1).StoreUnsafe(ref d, (nuint)(len - 8));
             return true;
         }
 
-        if (len >= 4)
+        if (len >= 4 && len <= 8)
         {
             uint u0 = ReadU32LE(src);
             uint u1 = ReadU32LE(src + len - 4);
