@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net8.0</TargetFrameworks>
+    <RootNamespace>OmniBuf.Unity</RootNamespace>
+    <AssemblyName>OmniBuf.Unity.Math</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CA1510;CA1512</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OmniBuf.Unity.Core\OmniBuf.Unity.Core.csproj" />
+  </ItemGroup>
+</Project>

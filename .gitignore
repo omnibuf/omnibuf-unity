@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+artifacts/
+*.nupkg
+*.snupkg
+.DS_Store
+Library/
+Temp/
+Logs/
+UserSettings/
+MemoryCaptures/

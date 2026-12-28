@@ -1,0 +1,129 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify Format, Lint, Test, UPM Pack & Conformance
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install tools via mise
+        uses: jdx/mise-action@v5
+        with:
+          install: true
+
+      - name: Install conformance-runner
+        run: |
+          mise use -g go@1.27
+          GOBIN="$HOME/.local/bin" mise exec -- go install github.com/omnibuf/omnibuf-go/cmd/conformance-runner@v0.2.17
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run full CI suite
+        run: just ci
+
+  publish-nuget:
+    name: Pack & Publish to NuGet.org
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install tools via mise
+        uses: jdx/mise-action@v5
+        with:
+          install: true
+
+      - name: Pack OmniBuf.Unity.Core and OmniBuf.Unity.SourceGenerator
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          dotnet pack src/OmniBuf.Unity.Core/OmniBuf.Unity.Core.csproj -c Release -warnaserror -o ./nupkgs "-p:Version=${VERSION}"
+          dotnet pack src/OmniBuf.Unity.SourceGenerator/OmniBuf.Unity.SourceGenerator.csproj -c Release -warnaserror -o ./nupkgs "-p:Version=${VERSION}"
+          ls -la ./nupkgs
+
+      - name: Authenticate with NuGet.org via OIDC Trusted Publishing
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: sudorandom
+
+      - name: Publish packages to NuGet.org
+        run: |
+          dotnet nuget push "./nupkgs/*.nupkg" \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+
+  publish-upm:
+    name: Publish Unity UPM Branch, OpenUPM Tag & GitHub Release
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install tools via mise
+        uses: jdx/mise-action@v5
+        with:
+          install: true
+
+      - name: Stage Unity UPM package and tarball
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          just pack-upm "${VERSION}"
+          mkdir -p release-assets
+          cp "artifacts/com.omnibuf.unity-${VERSION}.tgz" release-assets/
+          (cd release-assets && sha256sum "com.omnibuf.unity-${VERSION}.tgz" > checksums.txt)
+          cat release-assets/checksums.txt
+
+      - name: Push staged UPM package to upm branch and upm/v tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          UPM_DIR="$(pwd)/artifacts/upm/com.omnibuf.unity"
+          TMP_REPO="$(mktemp -d)"
+          cp -R "${UPM_DIR}/." "${TMP_REPO}/"
+          cd "${TMP_REPO}"
+          git init -b upm
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore(upm): release com.omnibuf.unity v${VERSION}"
+          git tag -f "upm/v${VERSION}"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin upm
+          git push --force origin "refs/tags/upm/v${VERSION}"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish UPM tarball and checksums to GitHub Release
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            gh release upload "v${VERSION}" "release-assets/com.omnibuf.unity-${VERSION}.tgz" release-assets/checksums.txt --clobber
+          else
+            gh release create "v${VERSION}" "release-assets/com.omnibuf.unity-${VERSION}.tgz" release-assets/checksums.txt \
+              --title "v${VERSION}" \
+              --generate-notes
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

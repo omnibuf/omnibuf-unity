@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>OmniBuf.Unity.Benchmarks</RootNamespace>
+    <AssemblyName>OmniBuf.Unity.Benchmarks</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OmniBuf.Unity.Core\OmniBuf.Unity.Core.csproj" />
+    <ProjectReference Include="..\OmniBuf.Unity.Conformance\OmniBuf.Unity.Conformance.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.37.1" />
+    <PackageReference Include="MessagePack" Version="4.1.2" />
+  </ItemGroup>
+</Project>

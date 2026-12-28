@@ -1,0 +1,237 @@
+{
+  "language": "unity",
+  "runtime": ".NET 8.0.29",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M1 Pro",
+  "workload": "PeerUpdate",
+  "categories": [
+    {
+      "id": "encode",
+      "title": "Full Message Encode Speed",
+      "unit": "ns",
+      "results": [
+        {
+          "name": "OmniBuf (Source Generated)",
+          "nsPerOp": 178,
+          "opsPerSec": 5603885,
+          "bytesPerOp": 392,
+          "wireBytes": 366,
+          "highlight": true,
+          "baseline": true
+        },
+        {
+          "name": "MessagePack-CSharp",
+          "nsPerOp": 289,
+          "opsPerSec": 3454963,
+          "bytesPerOp": 656,
+          "wireBytes": 626
+        },
+        {
+          "name": "Google.Protobuf",
+          "nsPerOp": 572,
+          "opsPerSec": 1746976,
+          "bytesPerOp": 432,
+          "wireBytes": 341
+        },
+        {
+          "name": "System.Text.Json",
+          "nsPerOp": 940,
+          "opsPerSec": 1063432,
+          "bytesPerOp": 832,
+          "wireBytes": 803
+        }
+      ]
+    },
+    {
+      "id": "decode",
+      "title": "Full Message Decode Speed",
+      "unit": "ns",
+      "results": [
+        {
+          "name": "OmniBuf (Source Generated)",
+          "nsPerOp": 372,
+          "opsPerSec": 2690262,
+          "bytesPerOp": 1280,
+          "highlight": true,
+          "baseline": true
+        },
+        {
+          "name": "MessagePack-CSharp",
+          "nsPerOp": 856,
+          "opsPerSec": 1167925,
+          "bytesPerOp": 1328
+        },
+        {
+          "name": "Google.Protobuf",
+          "nsPerOp": 894,
+          "opsPerSec": 1118330,
+          "bytesPerOp": 1520
+        },
+        {
+          "name": "System.Text.Json",
+          "nsPerOp": 2523,
+          "opsPerSec": 396283,
+          "bytesPerOp": 1896
+        }
+      ]
+    },
+    {
+      "id": "lookup_city",
+      "title": "Read a Single Nested Field",
+      "unit": "ns",
+      "results": [
+        {
+          "name": "OmniBuf (Opaque)",
+          "nsPerOp": 77,
+          "opsPerSec": 13016269,
+          "bytesPerOp": 40,
+          "highlight": true,
+          "baseline": true
+        },
+        {
+          "name": "OmniBuf (Source Generated)",
+          "nsPerOp": 322,
+          "opsPerSec": 3107778,
+          "bytesPerOp": 1280,
+          "highlight": true
+        },
+        {
+          "name": "MessagePack-CSharp",
+          "nsPerOp": 795,
+          "opsPerSec": 1257661,
+          "bytesPerOp": 1328
+        },
+        {
+          "name": "Google.Protobuf",
+          "nsPerOp": 823,
+          "opsPerSec": 1214385,
+          "bytesPerOp": 1520
+        },
+        {
+          "name": "System.Text.Json",
+          "nsPerOp": 2457,
+          "opsPerSec": 407038,
+          "bytesPerOp": 1896
+        }
+      ]
+    },
+    {
+      "id": "mutate_sequence",
+      "title": "Selective Single-Field Mutation",
+      "unit": "ns",
+      "results": [
+        {
+          "name": "OmniBuf (Opaque)",
+          "nsPerOp": 237,
+          "opsPerSec": 4222151,
+          "bytesPerOp": 432,
+          "highlight": true,
+          "baseline": true
+        },
+        {
+          "name": "OmniBuf (Source Generated)",
+          "nsPerOp": 521,
+          "opsPerSec": 1920101,
+          "bytesPerOp": 1672,
+          "highlight": true
+        },
+        {
+          "name": "MessagePack-CSharp",
+          "nsPerOp": 1126,
+          "opsPerSec": 888000,
+          "bytesPerOp": 1984
+        },
+        {
+          "name": "Google.Protobuf",
+          "nsPerOp": 1522,
+          "opsPerSec": 657227,
+          "bytesPerOp": 1952
+        },
+        {
+          "name": "System.Text.Json",
+          "nsPerOp": 3476,
+          "opsPerSec": 287684,
+          "bytesPerOp": 2728
+        }
+      ]
+    },
+    {
+      "id": "encode_nested_shift",
+      "title": "Large Embedded Message Encode",
+      "unit": "ns",
+      "results": [
+        {
+          "name": "OmniBuf (Source Generated)",
+          "nsPerOp": 3513,
+          "opsPerSec": 284689,
+          "bytesPerOp": 39280,
+          "wireBytes": 39256,
+          "highlight": true,
+          "baseline": true
+        },
+        {
+          "name": "MessagePack-CSharp",
+          "nsPerOp": 3736,
+          "opsPerSec": 267632,
+          "bytesPerOp": 39536,
+          "wireBytes": 39508
+        },
+        {
+          "name": "System.Text.Json",
+          "nsPerOp": 7127,
+          "opsPerSec": 140306,
+          "bytesPerOp": 39712,
+          "wireBytes": 39681
+        },
+        {
+          "name": "Google.Protobuf",
+          "nsPerOp": 21355,
+          "opsPerSec": 46827,
+          "bytesPerOp": 39320,
+          "wireBytes": 39227
+        }
+      ]
+    },
+    {
+      "id": "mutate_embedded_grow",
+      "title": "Embedded Message Growth",
+      "unit": "ns",
+      "results": [
+        {
+          "name": "OmniBuf (Opaque)",
+          "nsPerOp": 2219,
+          "opsPerSec": 450741,
+          "bytesPerOp": 22160,
+          "highlight": true,
+          "baseline": true
+        },
+        {
+          "name": "OmniBuf (Source Generated)",
+          "nsPerOp": 3812,
+          "opsPerSec": 262309,
+          "bytesPerOp": 26824,
+          "highlight": true
+        },
+        {
+          "name": "MessagePack-CSharp",
+          "nsPerOp": 5815,
+          "opsPerSec": 171970,
+          "bytesPerOp": 28472
+        },
+        {
+          "name": "System.Text.Json",
+          "nsPerOp": 15954,
+          "opsPerSec": 62679,
+          "bytesPerOp": 29720
+        },
+        {
+          "name": "Google.Protobuf",
+          "nsPerOp": 17006,
+          "opsPerSec": 58801,
+          "bytesPerOp": 27328
+        }
+      ]
+    }
+  ]
+}

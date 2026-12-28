@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>OmniBuf.Unity.Conformance</RootNamespace>
+    <AssemblyName>OmniBuf.Unity.Conformance</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OmniBuf.Unity.Core\OmniBuf.Unity.Core.csproj" />
+    <ProjectReference Include="..\OmniBuf.Unity.SourceGenerator\OmniBuf.Unity.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
