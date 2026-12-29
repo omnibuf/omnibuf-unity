@@ -4,9 +4,9 @@
 [![NuGet Core](https://img.shields.io/nuget/v/OmniBuf.Unity.Core?label=NuGet%20Core&color=004880)](https://www.nuget.org/packages/OmniBuf.Unity.Core)
 [![NuGet SourceGenerator](https://img.shields.io/nuget/v/OmniBuf.Unity.SourceGenerator?label=NuGet%20SG&color=004880)](https://www.nuget.org/packages/OmniBuf.Unity.SourceGenerator)
 [![GitHub Release](https://img.shields.io/github/v/release/omnibuf/omnibuf-unity)](https://github.com/omnibuf/omnibuf-unity/releases/latest)
-[![OmniBuf Spec: v1 DRAFT-1](https://img.shields.io/badge/OmniBuf%20Spec-v1%20DRAFT--1-FF4F18)](https://omnibuf.com/spec)
+[![OmniBuf Spec: v1](https://img.shields.io/badge/OmniBuf%20Spec-v1-FF4F18)](https://omnibuf.com/spec)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
-[![Website](https://img.shields.io/badge/website-omnibuf.com-111111?style=flat&labelColor=111111&color=D4FF33)](https://omnibuf.com)
+[![Website](https://img.shields.io/badge/website-omnibuf.com-111111?style=flat&labelColor=111111&color=D4FF33)](https://omnibuf.com/unity)
 
 Zero-dependency, IL2CPP and AOT-safe [OmniBuf v1](https://omnibuf.com) serialization for Unity 2022.3 LTS, Unity 6 LTS, and Unity 7 CoreCLR.
 
