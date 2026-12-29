@@ -117,4 +117,63 @@ public sealed class SimdPrimitivesTests
         Assert.Equal(count, n);
         Assert.Equal(expected, decoded);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(15)]
+    [InlineData(16)]
+    [InlineData(17)]
+    [InlineData(32)]
+    [InlineData(64)]
+    [InlineData(100)]
+    [InlineData(127)]
+    [InlineData(200)]
+    public void TryNarrowAsciiRef_DoesNotCorruptMiddleCharsOrBypassSurrogates(int len)
+    {
+        var enc = new OmniBufEncoder(512);
+        enc.WriteStringField(1u, new string('Z', 220));
+        enc.Reset();
+
+        char[] asciiChars = new char[len];
+        for (int i = 0; i < len; i++)
+        {
+            asciiChars[i] = (char)('a' + (i % 26));
+        }
+
+        string ascii = new(asciiChars);
+        enc.WriteStringField(1u, ascii);
+        byte[] asciiWire = enc.ToArray();
+        Assert.True(OmniBufOpaque.TryReadString(asciiWire, 1u, out string decodedAscii));
+        Assert.Equal(ascii, decodedAscii);
+
+        if (len >= 9)
+        {
+            int[] probeIndices = [4, len / 2, len - 5];
+            foreach (int idx in probeIndices)
+            {
+                char[] nonAsciiChars = (char[])asciiChars.Clone();
+                nonAsciiChars[idx] = '\u00E9';
+                string nonAscii = new(nonAsciiChars);
+
+                enc.Reset();
+                enc.WriteStringField(1u, new string('X', 220));
+                enc.Reset();
+                enc.WriteStringField(1u, nonAscii);
+                byte[] nonAsciiWire = enc.ToArray();
+                Assert.True(OmniBufOpaque.TryReadString(nonAsciiWire, 1u, out string decodedNonAscii));
+                Assert.Equal(nonAscii, decodedNonAscii);
+
+                char[] surrogateChars = (char[])asciiChars.Clone();
+                surrogateChars[idx] = '\uD800';
+                string badSurrogate = new(surrogateChars);
+
+                enc.Reset();
+                Assert.Throws<OmniBufException>(() => enc.WriteStringField(1u, badSurrogate));
+            }
+        }
+    }
 }

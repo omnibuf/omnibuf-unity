@@ -1,6 +1,6 @@
 {
   "name": "com.omnibuf.unity",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "displayName": "OmniBuf for Unity",
   "description": "Zero-dependency, IL2CPP and AOT-safe OmniBuf v1 binary serialization runtime, Roslyn source generator, Unity math codecs, and .obuf Editor importer.",
   "unity": "2022.3",

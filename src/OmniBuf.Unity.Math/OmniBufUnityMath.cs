@@ -85,7 +85,10 @@ public static class OmniBufUnityMath
         }
     }
 
-    public static Vector2 ReadVector2(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default)
+    public static Vector2 ReadVector2(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default) =>
+        ReadVector2(data, default, depth, options);
+
+    public static Vector2 ReadVector2(ReadOnlySpan<byte> data, Vector2 initial, int depth = 0, UnmarshalOptions options = default)
     {
         if (depth == 0)
         {
@@ -97,8 +100,8 @@ public static class OmniBufUnityMath
             OmniBufDecoder.ThrowMaxDepthExceeded(depth, options.MaxNestingDepth);
         }
 
-        float x = 0f;
-        float y = 0f;
+        float x = initial.x;
+        float y = initial.y;
         int pos = 0;
         while (pos < data.Length)
         {
@@ -193,7 +196,10 @@ public static class OmniBufUnityMath
         }
     }
 
-    public static Vector3 ReadVector3(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default)
+    public static Vector3 ReadVector3(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default) =>
+        ReadVector3(data, default, depth, options);
+
+    public static Vector3 ReadVector3(ReadOnlySpan<byte> data, Vector3 initial, int depth = 0, UnmarshalOptions options = default)
     {
         if (depth == 0)
         {
@@ -205,9 +211,9 @@ public static class OmniBufUnityMath
             OmniBufDecoder.ThrowMaxDepthExceeded(depth, options.MaxNestingDepth);
         }
 
-        float x = 0f;
-        float y = 0f;
-        float z = 0f;
+        float x = initial.x;
+        float y = initial.y;
+        float z = initial.z;
         int pos = 0;
         while (pos < data.Length)
         {
@@ -308,9 +314,16 @@ public static class OmniBufUnityMath
         }
     }
 
-    public static Vector4 ReadVector4(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default)
+    public static Vector4 ReadVector4(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default) =>
+        ReadVector4(data, default, depth, options);
+
+    public static Vector4 ReadVector4(ReadOnlySpan<byte> data, Vector4 initial, int depth = 0, UnmarshalOptions options = default)
     {
-        ReadFloat4(data, depth, options, out float x, out float y, out float z, out float w);
+        float x = initial.x;
+        float y = initial.y;
+        float z = initial.z;
+        float w = initial.w;
+        ReadFloat4(data, depth, options, ref x, ref y, ref z, ref w);
         return new Vector4(x, y, z, w);
     }
 
@@ -384,9 +397,16 @@ public static class OmniBufUnityMath
         }
     }
 
-    public static Quaternion ReadQuaternion(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default)
+    public static Quaternion ReadQuaternion(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default) =>
+        ReadQuaternion(data, default, depth, options);
+
+    public static Quaternion ReadQuaternion(ReadOnlySpan<byte> data, Quaternion initial, int depth = 0, UnmarshalOptions options = default)
     {
-        ReadFloat4(data, depth, options, out float x, out float y, out float z, out float w);
+        float x = initial.x;
+        float y = initial.y;
+        float z = initial.z;
+        float w = initial.w;
+        ReadFloat4(data, depth, options, ref x, ref y, ref z, ref w);
         return new Quaternion(x, y, z, w);
     }
 
@@ -460,9 +480,16 @@ public static class OmniBufUnityMath
         }
     }
 
-    public static Color ReadColor(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default)
+    public static Color ReadColor(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default) =>
+        ReadColor(data, default, depth, options);
+
+    public static Color ReadColor(ReadOnlySpan<byte> data, Color initial, int depth = 0, UnmarshalOptions options = default)
     {
-        ReadFloat4(data, depth, options, out float r, out float g, out float b, out float a);
+        float r = initial.r;
+        float g = initial.g;
+        float b = initial.b;
+        float a = initial.a;
+        ReadFloat4(data, depth, options, ref r, ref g, ref b, ref a);
         return new Color(r, g, b, a);
     }
 
@@ -536,7 +563,10 @@ public static class OmniBufUnityMath
         }
     }
 
-    public static Color32 ReadColor32(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default)
+    public static Color32 ReadColor32(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default) =>
+        ReadColor32(data, default, depth, options);
+
+    public static Color32 ReadColor32(ReadOnlySpan<byte> data, Color32 initial, int depth = 0, UnmarshalOptions options = default)
     {
         if (depth == 0)
         {
@@ -548,10 +578,10 @@ public static class OmniBufUnityMath
             OmniBufDecoder.ThrowMaxDepthExceeded(depth, options.MaxNestingDepth);
         }
 
-        byte r = 0;
-        byte g = 0;
-        byte b = 0;
-        byte a = 0;
+        byte r = initial.r;
+        byte g = initial.g;
+        byte b = initial.b;
+        byte a = initial.a;
         int pos = 0;
         while (pos < data.Length)
         {
@@ -668,7 +698,10 @@ public static class OmniBufUnityMath
         }
     }
 
-    public static Bounds ReadBounds(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default)
+    public static Bounds ReadBounds(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default) =>
+        ReadBounds(data, default, depth, options);
+
+    public static Bounds ReadBounds(ReadOnlySpan<byte> data, Bounds initial, int depth = 0, UnmarshalOptions options = default)
     {
         if (depth == 0)
         {
@@ -680,8 +713,8 @@ public static class OmniBufUnityMath
             OmniBufDecoder.ThrowMaxDepthExceeded(depth, options.MaxNestingDepth);
         }
 
-        Vector3 center = default;
-        Vector3 size = default;
+        Vector3 center = initial.center;
+        Vector3 size = initial.size;
         int pos = 0;
         while (pos < data.Length)
         {
@@ -695,12 +728,12 @@ public static class OmniBufUnityMath
             if (fnum == 1 && wt == OmniBufWireType.SubMsg)
             {
                 ReadOnlySpan<byte> sub = OmniBufDecoder.ReadLenSlice(data, ref pos, 0);
-                center = ReadVector3(sub, depth + 1, options);
+                center = ReadVector3(sub, center, depth + 1, options);
             }
             else if (fnum == 2 && wt == OmniBufWireType.SubMsg)
             {
                 ReadOnlySpan<byte> sub = OmniBufDecoder.ReadLenSlice(data, ref pos, 0);
-                size = ReadVector3(sub, depth + 1, options);
+                size = ReadVector3(sub, size, depth + 1, options);
             }
             else
             {
@@ -784,9 +817,16 @@ public static class OmniBufUnityMath
         }
     }
 
-    public static Rect ReadRect(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default)
+    public static Rect ReadRect(ReadOnlySpan<byte> data, int depth = 0, UnmarshalOptions options = default) =>
+        ReadRect(data, default, depth, options);
+
+    public static Rect ReadRect(ReadOnlySpan<byte> data, Rect initial, int depth = 0, UnmarshalOptions options = default)
     {
-        ReadFloat4(data, depth, options, out float x, out float y, out float width, out float height);
+        float x = initial.x;
+        float y = initial.y;
+        float width = initial.width;
+        float height = initial.height;
+        ReadFloat4(data, depth, options, ref x, ref y, ref width, ref height);
         return new Rect(x, y, width, height);
     }
 
@@ -806,10 +846,10 @@ public static class OmniBufUnityMath
         ReadOnlySpan<byte> data,
         int depth,
         UnmarshalOptions options,
-        out float f1,
-        out float f2,
-        out float f3,
-        out float f4)
+        ref float f1,
+        ref float f2,
+        ref float f3,
+        ref float f4)
     {
         if (depth == 0)
         {
@@ -821,10 +861,6 @@ public static class OmniBufUnityMath
             OmniBufDecoder.ThrowMaxDepthExceeded(depth, options.MaxNestingDepth);
         }
 
-        f1 = 0f;
-        f2 = 0f;
-        f3 = 0f;
-        f4 = 0f;
         int pos = 0;
         while (pos < data.Length)
         {

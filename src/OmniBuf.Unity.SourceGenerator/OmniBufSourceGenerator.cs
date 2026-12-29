@@ -1684,7 +1684,16 @@ namespace OmniBuf.Unity.SourceGenerator
             sb.AppendLine($"{ind}    {t} result = new {t}();");
             if (canonical)
             {
-                sb.AppendLine($"{ind}    if (data.Length == 0 || global::OmniBuf.OmniBufSpanReader.TryRunPinned<{t}, OmniBufCanonicalDecoder>(data, ref result, 0, in options))");
+                sb.AppendLine($"{ind}    if (data.Length == 0)");
+                sb.AppendLine($"{ind}    {{");
+                for (int i = 0; i < m.Fields.Count; i++)
+                {
+                    EmitFieldReset(sb, m.Fields[i], ind + "        ", "result");
+                }
+
+                sb.AppendLine($"{ind}        return result;");
+                sb.AppendLine($"{ind}    }}");
+                sb.AppendLine($"{ind}    if (global::OmniBuf.OmniBufSpanReader.TryRunPinned<{t}, OmniBufCanonicalDecoder>(data, ref result, 0, in options))");
                 sb.AppendLine($"{ind}    {{");
                 sb.AppendLine($"{ind}        return result;");
                 sb.AppendLine($"{ind}    }}");
@@ -1807,13 +1816,11 @@ namespace OmniBuf.Unity.SourceGenerator
             sb.AppendLine($"{ind}internal static bool TryDecodeOmniBufCanonical(ref global::OmniBuf.OmniBufSpanReader reader, ref {t} target, int depth, in global::OmniBuf.UnmarshalOptions options)");
             sb.AppendLine($"{ind}{{");
             sb.AppendLine($"{ind}    if (depth > options.MaxNestingDepth) return false;");
-            sb.AppendLine($"{ind}    if (reader.IsAtEnd) return true;");
 
             for (int i = 0; i < m.Fields.Count; i++)
             {
                 FieldModel f = m.Fields[i];
-                bool isLast = i == m.Fields.Count - 1;
-                EmitCanonicalFieldMatch(sb, f, isLast, ind + "    ");
+                EmitCanonicalFieldMatch(sb, f, ind + "    ");
             }
 
             sb.AppendLine($"{ind}    return reader.IsAtEnd;");
@@ -1821,7 +1828,7 @@ namespace OmniBuf.Unity.SourceGenerator
             sb.AppendLine();
         }
 
-        private static void EmitCanonicalFieldMatch(StringBuilder sb, FieldModel f, bool isLast, string ind)
+        private static void EmitCanonicalFieldMatch(StringBuilder sb, FieldModel f, string ind)
         {
             string target = "target." + f.MemberName;
             string castOpen = f.EnumTypeName is not null ? $"({f.EnumTypeName})(" : string.Empty;
@@ -1836,11 +1843,10 @@ namespace OmniBuf.Unity.SourceGenerator
                 sb.AppendLine($"{ind}if ({matchExpr})");
                 sb.AppendLine($"{ind}{{");
                 sb.AppendLine($"{ind}    {target} = __b_{f.FieldNumber};");
-                if (!isLast)
-                {
-                    sb.AppendLine($"{ind}    if (reader.IsAtEnd) return true;");
-                }
-
+                sb.AppendLine($"{ind}}}");
+                sb.AppendLine($"{ind}else");
+                sb.AppendLine($"{ind}{{");
+                EmitFieldReset(sb, f, ind + "    ");
                 sb.AppendLine($"{ind}}}");
                 return;
             }
@@ -1921,11 +1927,10 @@ namespace OmniBuf.Unity.SourceGenerator
                     break;
             }
 
-            if (!isLast)
-            {
-                sb.AppendLine($"{bi}if (reader.IsAtEnd) return true;");
-            }
-
+            sb.AppendLine($"{ind}}}");
+            sb.AppendLine($"{ind}else");
+            sb.AppendLine($"{ind}{{");
+            EmitFieldReset(sb, f, ind + "    ");
             sb.AppendLine($"{ind}}}");
         }
 
@@ -2134,8 +2139,19 @@ namespace OmniBuf.Unity.SourceGenerator
                     sb.AppendLine($"{ind}    break;");
                     sb.AppendLine($"{ind}}}");
                     sb.AppendLine($"{ind}global::System.ReadOnlySpan<byte> __msub = global::OmniBuf.OmniBufDecoder.ReadLenSlice(data, ref pos, 0);");
+                    sb.AppendLine($"{ind}bool __already = {seenCheck} || merge;");
                     sb.AppendLine($"{ind}{markSeen}");
-                    sb.AppendLine($"{ind}{target} = global::OmniBuf.Unity.OmniBufUnityMath.Read{f.UnityMath}(__msub, depth + 1, options);");
+                    if (f.IsNullable)
+                    {
+                        sb.AppendLine($"{ind}{f.InnerTypeDisplay} __mInit = (__already && {target}.HasValue) ? {target}.Value : default;");
+                        sb.AppendLine($"{ind}{target} = global::OmniBuf.Unity.OmniBufUnityMath.Read{f.UnityMath}(__msub, __mInit, depth + 1, options);");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"{ind}{f.InnerTypeDisplay} __mInit = __already ? {target} : default;");
+                        sb.AppendLine($"{ind}{target} = global::OmniBuf.Unity.OmniBufUnityMath.Read{f.UnityMath}(__msub, __mInit, depth + 1, options);");
+                    }
+
                     break;
 
                 case FieldCategory.SubMsg:
@@ -2446,9 +2462,9 @@ namespace OmniBuf.Unity.SourceGenerator
             }
         }
 
-        private static void EmitFieldReset(StringBuilder sb, FieldModel f, string ind)
+        private static void EmitFieldReset(StringBuilder sb, FieldModel f, string ind, string targetVar = "target")
         {
-            string target = "target." + f.MemberName;
+            string target = targetVar + "." + f.MemberName;
             switch (f.Category)
             {
                 case FieldCategory.NullableScalar:
@@ -2782,6 +2798,66 @@ namespace OmniBuf.Unity.SourceGenerator
                     break;
                 case ScalarKind.Float64:
                     sb.AppendLine($"{bi}        return global::OmniBuf.OmniBufOpaque.TryReadFixed64(_raw.Span, {f.FieldNumber}u, global::OmniBuf.OmniBufWireType.Float64, out ulong bits) ? global::OmniBuf.OmniBufConstants.UInt64BitsToDouble(bits) : 0d;");
+                    break;
+                case ScalarKind.Byte:
+                    if (f.WireType == 1)
+                    {
+                        sb.AppendLine($"{bi}        if (!global::OmniBuf.OmniBufOpaque.TryReadSint(_raw.Span, {f.FieldNumber}u, out long v)) return default;");
+                        sb.AppendLine($"{bi}        if (v < 0 || v > byte.MaxValue) throw new global::OmniBuf.OmniBufException($\"omnibuf: uint8 overflow ({{v}})\");");
+                        sb.AppendLine($"{bi}        return {castOpen}(byte)v{castClose};");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"{bi}        if (!global::OmniBuf.OmniBufOpaque.TryReadUint(_raw.Span, {f.FieldNumber}u, out ulong v)) return default;");
+                        sb.AppendLine($"{bi}        if (v > byte.MaxValue) throw new global::OmniBuf.OmniBufException($\"omnibuf: uint8 overflow ({{v}})\");");
+                        sb.AppendLine($"{bi}        return {castOpen}(byte)v{castClose};");
+                    }
+
+                    break;
+                case ScalarKind.UInt16:
+                    if (f.WireType == 1)
+                    {
+                        sb.AppendLine($"{bi}        if (!global::OmniBuf.OmniBufOpaque.TryReadSint(_raw.Span, {f.FieldNumber}u, out long v)) return default;");
+                        sb.AppendLine($"{bi}        if (v < 0 || v > ushort.MaxValue) throw new global::OmniBuf.OmniBufException($\"omnibuf: uint16 overflow ({{v}})\");");
+                        sb.AppendLine($"{bi}        return {castOpen}(ushort)v{castClose};");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"{bi}        if (!global::OmniBuf.OmniBufOpaque.TryReadUint(_raw.Span, {f.FieldNumber}u, out ulong v)) return default;");
+                        sb.AppendLine($"{bi}        if (v > ushort.MaxValue) throw new global::OmniBuf.OmniBufException($\"omnibuf: uint16 overflow ({{v}})\");");
+                        sb.AppendLine($"{bi}        return {castOpen}(ushort)v{castClose};");
+                    }
+
+                    break;
+                case ScalarKind.SByte:
+                    if (f.WireType == 0)
+                    {
+                        sb.AppendLine($"{bi}        if (!global::OmniBuf.OmniBufOpaque.TryReadUint(_raw.Span, {f.FieldNumber}u, out ulong v)) return default;");
+                        sb.AppendLine($"{bi}        if (v > byte.MaxValue) throw new global::OmniBuf.OmniBufException($\"omnibuf: int8 overflow ({{v}})\");");
+                        sb.AppendLine($"{bi}        return {castOpen}unchecked((sbyte)(byte)v){castClose};");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"{bi}        if (!global::OmniBuf.OmniBufOpaque.TryReadSint(_raw.Span, {f.FieldNumber}u, out long v)) return default;");
+                        sb.AppendLine($"{bi}        if (v < sbyte.MinValue || v > sbyte.MaxValue) throw new global::OmniBuf.OmniBufException($\"omnibuf: int8 overflow ({{v}})\");");
+                        sb.AppendLine($"{bi}        return {castOpen}(sbyte)v{castClose};");
+                    }
+
+                    break;
+                case ScalarKind.Int16:
+                    if (f.WireType == 0)
+                    {
+                        sb.AppendLine($"{bi}        if (!global::OmniBuf.OmniBufOpaque.TryReadUint(_raw.Span, {f.FieldNumber}u, out ulong v)) return default;");
+                        sb.AppendLine($"{bi}        if (v > ushort.MaxValue) throw new global::OmniBuf.OmniBufException($\"omnibuf: int16 overflow ({{v}})\");");
+                        sb.AppendLine($"{bi}        return {castOpen}unchecked((short)(ushort)v){castClose};");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"{bi}        if (!global::OmniBuf.OmniBufOpaque.TryReadSint(_raw.Span, {f.FieldNumber}u, out long v)) return default;");
+                        sb.AppendLine($"{bi}        if (v < short.MinValue || v > short.MaxValue) throw new global::OmniBuf.OmniBufException($\"omnibuf: int16 overflow ({{v}})\");");
+                        sb.AppendLine($"{bi}        return {castOpen}(short)v{castClose};");
+                    }
+
                     break;
                 default:
                     if (f.WireType == 1)

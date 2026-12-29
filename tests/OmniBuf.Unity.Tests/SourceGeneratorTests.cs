@@ -64,6 +64,38 @@ public sealed partial class SceneChunk
     public int? OptionalSeed { get; set; }
 }
 
+[OmniBufMessage(TypeName = "CanonicalNonDefaultModel")]
+public sealed partial class CanonicalNonDefaultModel
+{
+    [OmniBufField(1, Name = "count")]
+    public uint Count { get; set; } = 42u;
+
+    [OmniBufField(2, Name = "label")]
+    public string Label { get; set; } = "preset-label";
+
+    [OmniBufField(3, Name = "enabled")]
+    public bool Enabled { get; set; } = true;
+
+    [OmniBufField(4, Name = "ids")]
+    public List<uint> Ids { get; set; } = new() { 7u, 8u };
+}
+
+[OmniBufMessage(TypeName = "NarrowIntOpaqueModel", GenerateOpaque = true)]
+public sealed partial class NarrowIntOpaqueModel
+{
+    [OmniBufField(1, Name = "u8")]
+    public byte U8 { get; set; }
+
+    [OmniBufField(2, Name = "u16")]
+    public ushort U16 { get; set; }
+
+    [OmniBufField(3, Name = "i8")]
+    public sbyte I8 { get; set; }
+
+    [OmniBufField(4, Name = "i16")]
+    public short I16 { get; set; }
+}
+
 public sealed class SourceGeneratorTests
 {
     [Fact]
@@ -210,5 +242,115 @@ public sealed class SourceGeneratorTests
         Assert.Equal("node-1", blind["name"]);
         var child = Assert.IsType<Dictionary<string, object?>>(blind["primary"]);
         Assert.Equal("node-2", child["name"]);
+    }
+
+    [Fact]
+    public void CanonicalFastPathAndEmptyPacket_ResetOmittedNonDefaultFields()
+    {
+        // Empty packet must reset all non-default field initializers.
+        CanonicalNonDefaultModel fromEmpty = CanonicalNonDefaultModel.UnmarshalOmniBuf(ReadOnlySpan<byte>.Empty);
+        Assert.Equal(0u, fromEmpty.Count);
+        Assert.Equal(string.Empty, fromEmpty.Label);
+        Assert.False(fromEmpty.Enabled);
+        Assert.Empty(fromEmpty.Ids);
+
+        // Partial canonical packet containing only field #1 must reset omitted fields #2, #3, #4.
+        var encOnly1 = new OmniBufEncoder(32);
+        encOnly1.WriteUintField(1u, 9UL);
+        CanonicalNonDefaultModel fromOnly1 = CanonicalNonDefaultModel.UnmarshalOmniBuf(encOnly1.ToArray());
+        Assert.Equal(9u, fromOnly1.Count);
+        Assert.Equal(string.Empty, fromOnly1.Label);
+        Assert.False(fromOnly1.Enabled);
+        Assert.Empty(fromOnly1.Ids);
+
+        // Partial canonical packet containing only field #3 must reset omitted fields #1, #2, #4.
+        var encOnly3 = new OmniBufEncoder(32);
+        encOnly3.WriteBoolField(3u, false);
+        CanonicalNonDefaultModel fromOnly3 = CanonicalNonDefaultModel.UnmarshalOmniBuf(encOnly3.ToArray());
+        Assert.Equal(0u, fromOnly3.Count);
+        Assert.Equal(string.Empty, fromOnly3.Label);
+        Assert.False(fromOnly3.Enabled);
+        Assert.Empty(fromOnly3.Ids);
+    }
+
+    [Fact]
+    public void ConcatenatedUnityMathSubMessages_MergeInsteadOfOverwriting()
+    {
+        // Two duplicate field #2 (Position: Vector3) occurrences: first sets x=1,y=2; second sets z=3.
+        var encVec = new OmniBufEncoder(64);
+        encVec.BeginSubMsgField(2u);
+        encVec.WriteFloat32Field(1u, 1f);
+        encVec.WriteFloat32Field(2u, 2f);
+        encVec.EndSubMsg();
+        encVec.BeginSubMsgField(2u);
+        encVec.WriteFloat32Field(3u, 3f);
+        encVec.EndSubMsg();
+
+        PlayerTransform pt = PlayerTransform.UnmarshalOmniBuf(encVec.ToArray());
+        Assert.Equal(new Vector3(1f, 2f, 3f), pt.Position);
+
+        // Two duplicate field #3 (ChunkBounds: Bounds) occurrences:
+        // First sets center=(1,2,0) and size=(10,20,30); second sets center.z=3 only.
+        var encBounds = new OmniBufEncoder(128);
+        encBounds.BeginSubMsgField(3u);
+        encBounds.BeginSubMsgField(1u);
+        encBounds.WriteFloat32Field(1u, 1f);
+        encBounds.WriteFloat32Field(2u, 2f);
+        encBounds.EndSubMsg();
+        encBounds.BeginSubMsgField(2u);
+        encBounds.WriteFloat32Field(1u, 10f);
+        encBounds.WriteFloat32Field(2u, 20f);
+        encBounds.WriteFloat32Field(3u, 30f);
+        encBounds.EndSubMsg();
+        encBounds.EndSubMsg();
+
+        encBounds.BeginSubMsgField(3u);
+        encBounds.BeginSubMsgField(1u);
+        encBounds.WriteFloat32Field(3u, 3f);
+        encBounds.EndSubMsg();
+        encBounds.EndSubMsg();
+
+        SceneChunk chunk = SceneChunk.UnmarshalOmniBuf(encBounds.ToArray());
+        Assert.Equal(new Bounds(new Vector3(1f, 2f, 3f), new Vector3(10f, 20f, 30f)), chunk.ChunkBounds);
+    }
+
+    [Fact]
+    public void OpaqueNarrowIntegerGetters_ThrowOnOverflow()
+    {
+        var encU8 = new OmniBufEncoder(16);
+        encU8.WriteUintField(1u, 256UL);
+        var opU8 = new OpaqueNarrowIntOpaqueModel(encU8.ToArray());
+        Assert.Throws<OmniBufException>(() => _ = opU8.U8);
+
+        var encU16 = new OmniBufEncoder(16);
+        encU16.WriteUintField(2u, 65536UL);
+        var opU16 = new OpaqueNarrowIntOpaqueModel(encU16.ToArray());
+        Assert.Throws<OmniBufException>(() => _ = opU16.U16);
+
+        var encI8 = new OmniBufEncoder(16);
+        encI8.WriteSintField(3u, 128L);
+        var opI8 = new OpaqueNarrowIntOpaqueModel(encI8.ToArray());
+        Assert.Throws<OmniBufException>(() => _ = opI8.I8);
+
+        var encI8Neg = new OmniBufEncoder(16);
+        encI8Neg.WriteSintField(3u, -129L);
+        var opI8Neg = new OpaqueNarrowIntOpaqueModel(encI8Neg.ToArray());
+        Assert.Throws<OmniBufException>(() => _ = opI8Neg.I8);
+
+        var encI16 = new OmniBufEncoder(16);
+        encI16.WriteSintField(4u, 32768L);
+        var opI16 = new OpaqueNarrowIntOpaqueModel(encI16.ToArray());
+        Assert.Throws<OmniBufException>(() => _ = opI16.I16);
+
+        var encValid = new OmniBufEncoder(32);
+        encValid.WriteUintField(1u, 255UL);
+        encValid.WriteUintField(2u, 65535UL);
+        encValid.WriteSintField(3u, -128L);
+        encValid.WriteSintField(4u, -32768L);
+        var opValid = new OpaqueNarrowIntOpaqueModel(encValid.ToArray());
+        Assert.Equal((byte)255, opValid.U8);
+        Assert.Equal((ushort)65535, opValid.U16);
+        Assert.Equal((sbyte)-128, opValid.I8);
+        Assert.Equal((short)-32768, opValid.I16);
     }
 }

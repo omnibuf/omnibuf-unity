@@ -116,4 +116,91 @@ public sealed class OpaqueSpliceTests
         Assert.False(ok);
         Assert.NotNull(error);
     }
+
+    [Fact]
+    public void TryReadNestedString_RejectsInnerField0OverflowingSubMessageBoundary()
+    {
+        // Inner SubMsg body has length 2: Field #0 tag (0x19 = ((0<<4)|12)<<1|1) + length varint 6 (0x0D).
+        // The 6 bytes of Field #0 payload do not fit inside the 2-byte SubMsg, even though 6 bytes follow in outer packet.
+        var validMetaEnc = new OmniBufEncoder(32);
+        validMetaEnc.WriteStringField(1u, "A"); // 4 bytes: valid SchemaMeta TypeName
+        byte[] metaBody = validMetaEnc.ToArray();
+
+        var pktEnc = new OmniBufEncoder(64);
+        pktEnc.WriteTag(1u, OmniBufWireType.SubMsg);
+        pktEnc.WriteVarint(2UL); // SubMsg is only 2 bytes long
+        pktEnc.WriteVarint((ulong)OmniBufWireType.SubMsg); // 1-byte Field #0 (SubMsg) tag
+        pktEnc.WriteVarint((ulong)metaBody.Length); // 1 byte claiming metaBody.Length bytes follow
+        // Trailing bytes belong to the OUTER packet, NOT the SubMsg
+        pktEnc.WriteRawBytes(metaBody);
+        byte[] crafted = pktEnc.ToArray();
+
+        Assert.Throws<OmniBufException>(() => OmniBufOpaque.TryReadNestedString(crafted, 1u, 1u, out _));
+    }
+
+    [Fact]
+    public void OpaqueReadArrayAndReadMap_EnforceMaxCollectionElements()
+    {
+        var arrEnc = new OmniBufEncoder(128);
+        arrEnc.BeginArrayField(1u, OmniBufWireType.Uint, 2);
+        arrEnc.WriteUintValue(1UL);
+        arrEnc.WriteUintValue(2UL);
+        arrEnc.EndArray();
+        arrEnc.BeginArrayField(1u, OmniBufWireType.Uint, 2);
+        arrEnc.WriteUintValue(3UL);
+        arrEnc.WriteUintValue(4UL);
+        arrEnc.EndArray();
+        byte[] arrPkt = arrEnc.ToArray();
+
+        Assert.Throws<OmniBufException>(() => OmniBufOpaque.ReadArray(
+            arrPkt,
+            1u,
+            OmniBufWireType.Uint,
+            OmniBufOpaque.ReadElemUint32,
+            new UnmarshalOptions(maxCollectionElements: 3)));
+
+        List<uint> arrOk = OmniBufOpaque.ReadArray(
+            arrPkt,
+            1u,
+            OmniBufWireType.Uint,
+            OmniBufOpaque.ReadElemUint32,
+            new UnmarshalOptions(maxCollectionElements: 4));
+        Assert.Equal([1u, 2u, 3u, 4u], arrOk);
+
+        var mapEnc = new OmniBufEncoder(128);
+        mapEnc.BeginMapField(2u, OmniBufWireType.String, OmniBufWireType.Uint, 2);
+        mapEnc.WriteStringValue("a");
+        mapEnc.WriteUintValue(1UL);
+        mapEnc.WriteStringValue("b");
+        mapEnc.WriteUintValue(2UL);
+        mapEnc.EndMap();
+        mapEnc.BeginMapField(2u, OmniBufWireType.String, OmniBufWireType.Uint, 2);
+        mapEnc.WriteStringValue("c");
+        mapEnc.WriteUintValue(3UL);
+        mapEnc.WriteStringValue("d");
+        mapEnc.WriteUintValue(4UL);
+        mapEnc.EndMap();
+        byte[] mapPkt = mapEnc.ToArray();
+
+        Assert.Throws<OmniBufException>(() => OmniBufOpaque.ReadMap(
+            mapPkt,
+            2u,
+            OmniBufWireType.String,
+            OmniBufWireType.Uint,
+            OmniBufOpaque.ReadElemString,
+            OmniBufOpaque.ReadElemUint64,
+            new UnmarshalOptions(maxCollectionElements: 3)));
+
+        Dictionary<string, ulong> mapOk = OmniBufOpaque.ReadMap(
+            mapPkt,
+            2u,
+            OmniBufWireType.String,
+            OmniBufWireType.Uint,
+            OmniBufOpaque.ReadElemString,
+            OmniBufOpaque.ReadElemUint64,
+            StringComparer.Ordinal,
+            new UnmarshalOptions(maxCollectionElements: 4));
+        Assert.Equal(4, mapOk.Count);
+        Assert.Equal(4UL, mapOk["d"]);
+    }
 }

@@ -440,8 +440,10 @@ public static unsafe class OmniBufOpaque
                         ThrowCorruptPacket("truncated SubMsg payload in TryReadNestedString", (int)(cur - basePtr));
                     }
 
-                    byte* subCur = cur + sln;
-                    byte* subEnd = subCur + (int)subLenU;
+                    byte* subBodyStart = cur + sln;
+                    int subLen = (int)subLenU;
+                    byte* subCur = subBodyStart;
+                    byte* subEnd = subBodyStart + subLen;
                     cur = subEnd;
 
                     while (subCur < subEnd)
@@ -474,9 +476,10 @@ public static unsafe class OmniBufOpaque
                         var iwt = (OmniBufWireType)(innerTag & 0x0Fu);
                         if (ifnum == 0)
                         {
-                            int ipos = (int)(subCur - basePtr);
-                            SchemaMeta.ValidateField0(packet, ref ipos, iwt, 1, OmniBufConstants.MaxNestingDepth);
-                            subCur = basePtr + ipos;
+                            ReadOnlySpan<byte> subSpan = packet.Slice((int)(subBodyStart - basePtr), subLen);
+                            int ipos = (int)(subCur - subBodyStart);
+                            SchemaMeta.ValidateField0(subSpan, ref ipos, iwt, 1, OmniBufConstants.MaxNestingDepth);
+                            subCur = subBodyStart + ipos;
                             continue;
                         }
 
@@ -645,13 +648,22 @@ public static unsafe class OmniBufOpaque
         ReadOnlySpan<byte> packet,
         uint fieldNum,
         OmniBufWireType expectedElemWt,
-        ElemReader<T> reader)
+        ElemReader<T> reader) =>
+        ReadArray(packet, fieldNum, expectedElemWt, reader, UnmarshalOptions.Default);
+
+    public static List<T> ReadArray<T>(
+        ReadOnlySpan<byte> packet,
+        uint fieldNum,
+        OmniBufWireType expectedElemWt,
+        ElemReader<T> reader,
+        UnmarshalOptions options)
     {
         if (reader is null)
         {
             throw new ArgumentNullException(nameof(reader));
         }
 
+        int maxDepth = options.MaxNestingDepth;
         var result = new List<T>();
         int pos = 0;
         while (pos < packet.Length)
@@ -667,7 +679,7 @@ public static unsafe class OmniBufOpaque
             var wt = (OmniBufWireType)(tag & 0x0Fu);
             if (fnum == 0)
             {
-                SchemaMeta.ValidateField0(packet, ref pos, wt, 0, OmniBufConstants.MaxNestingDepth);
+                SchemaMeta.ValidateField0(packet, ref pos, wt, 0, maxDepth);
                 continue;
             }
 
@@ -680,6 +692,7 @@ public static unsafe class OmniBufOpaque
                     ThrowCorruptPacket($"invalid WireArray header on field #{fieldNum}", pos);
                 }
 
+                options.ValidateCollectionCount((long)result.Count + count);
                 for (int i = 0; i < count; i++)
                 {
                     result.Add(reader(body, ref p));
@@ -710,6 +723,29 @@ public static unsafe class OmniBufOpaque
         ElemReader<TKey> keyReader,
         ElemReader<TVal> valReader,
         IEqualityComparer<TKey>? comparer = null)
+        where TKey : notnull =>
+        ReadMap(packet, fieldNum, expectedKeyWt, expectedValWt, keyReader, valReader, comparer, UnmarshalOptions.Default);
+
+    public static Dictionary<TKey, TVal> ReadMap<TKey, TVal>(
+        ReadOnlySpan<byte> packet,
+        uint fieldNum,
+        OmniBufWireType expectedKeyWt,
+        OmniBufWireType expectedValWt,
+        ElemReader<TKey> keyReader,
+        ElemReader<TVal> valReader,
+        UnmarshalOptions options)
+        where TKey : notnull =>
+        ReadMap(packet, fieldNum, expectedKeyWt, expectedValWt, keyReader, valReader, null, options);
+
+    public static Dictionary<TKey, TVal> ReadMap<TKey, TVal>(
+        ReadOnlySpan<byte> packet,
+        uint fieldNum,
+        OmniBufWireType expectedKeyWt,
+        OmniBufWireType expectedValWt,
+        ElemReader<TKey> keyReader,
+        ElemReader<TVal> valReader,
+        IEqualityComparer<TKey>? comparer,
+        UnmarshalOptions options)
         where TKey : notnull
     {
         if (keyReader is null)
@@ -722,6 +758,7 @@ public static unsafe class OmniBufOpaque
             throw new ArgumentNullException(nameof(valReader));
         }
 
+        int maxDepth = options.MaxNestingDepth;
         var result = new Dictionary<TKey, TVal>(comparer);
         int pos = 0;
         while (pos < packet.Length)
@@ -737,7 +774,7 @@ public static unsafe class OmniBufOpaque
             var wt = (OmniBufWireType)(tag & 0x0Fu);
             if (fnum == 0)
             {
-                SchemaMeta.ValidateField0(packet, ref pos, wt, 0, OmniBufConstants.MaxNestingDepth);
+                SchemaMeta.ValidateField0(packet, ref pos, wt, 0, maxDepth);
                 continue;
             }
 
@@ -751,11 +788,13 @@ public static unsafe class OmniBufOpaque
                     ThrowCorruptPacket($"invalid WireMap header on field #{fieldNum}", pos);
                 }
 
+                options.ValidateCollectionCount(count);
                 for (int i = 0; i < count; i++)
                 {
                     TKey k = keyReader(body, ref p);
                     TVal v = valReader(body, ref p);
                     result[k] = v;
+                    options.ValidateCollectionCount(result.Count);
                 }
 
                 if (p != body.Length)
