@@ -1,0 +1,195 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>OmniBuf.Unity.Core</name>
+    </assembly>
+    <members>
+        <member name="T:OmniBuf.OmniBufMessageAttribute">
+            <summary>
+            Marks a partial C# class, struct, or record for compile-time OmniBuf source generation.
+            </summary>
+        </member>
+        <member name="P:OmniBuf.OmniBufMessageAttribute.GenerateOpaque">
+            <summary>
+            When true, also emits an <c>Opaque&lt;TypeName&gt;</c> view with O(1) header-hop readers and dirty-tracked splicing.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufFieldAttribute">
+            <summary>
+            Maps a C# property or field to an OmniBuf field number and wire representation.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.IOmniBufMessage">
+            <summary>
+            Implemented by source-generated OmniBuf message types.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.MarshalOptions">
+            <summary>
+            Options controlling OmniBuf binary serialization.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufBlind">
+            <summary>
+            Schema-less decoder and deterministic zero-dependency RFC 8259 JSON serializer for arbitrary OmniBuf packets.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufBlind.DecodeBlind(System.ReadOnlySpan{System.Byte},System.Int32)">
+            <summary>
+            Decodes an arbitrary OmniBuf packet into a nested dictionary using wire tags and any embedded Field #0 metadata.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufBlind.DecodeBlindJson(System.ReadOnlySpan{System.Byte},System.Boolean,System.Int32)">
+            <summary>
+            Decodes an arbitrary OmniBuf packet and formats it as canonical RFC 8259 JSON without external dependencies.
+            When <paramref name="fallbackOnNonFinite"/> is true (used by TIER_BLIND conformance), "{}" is returned if the packet
+            contains NaN or Infinity floats; otherwise an <see cref="T:OmniBuf.OmniBufException"/> is thrown.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufDecoder">
+            <summary>
+            Span-based reader, O(1) header-hop locator, and structural validator for OmniBuf binary packets.
+            Zero-dependency and 100% IL2CPP/AOT-safe on .NET Standard 2.1 and .NET 8.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufDecoder.TryDecodeVarint(System.ReadOnlySpan{System.Byte},System.UInt64@,System.Int32@)">
+            <summary>
+            Decodes a TZCNT Prefix-Varint without throwing. Returns false on truncation or reserved markers.
+            Rejects non-zero prefix bytes whose low 3 bits are zero: (b &amp; 0x07) == 0 &amp;&amp; b != 0.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufDecoder.TryFastSkipValue(System.ReadOnlySpan{System.Byte},System.Int32@,OmniBuf.OmniBufWireType)">
+            <summary>
+            Fast header-level skip for O(1) field hopping (validates varint prefixes and bounds without deep recursion).
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufEncoder">
+            <summary>
+            Single-pass forward binary encoder for OmniBuf packets with dynamic container stack growth,
+            SIMD/SWAR ASCII string narrowing, bulk varint list encoding, and size-hinted container framing.
+            Zero-dependency and 100% IL2CPP/AOT-safe on .NET Standard 2.1 and .NET 8.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufEncoder.WriteVarint(System.UInt64)">
+            <summary>
+            Encodes a 64-bit unsigned integer using TZCNT Prefix-Varint encoding (1, 2, 4, or 9 bytes).
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufEncoder.BeginContainer">
+            <summary>
+            Reserves a 2-byte Prefix-Varint length slot on the container stack for single-pass encoding.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufEncoder.BeginContainer(System.Int32)">
+            <summary>
+            Reserves a 2-byte or 4-byte Prefix-Varint length slot based on a body byte size hint.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufEncoder.EndContainer">
+            <summary>
+            Closes the active container scope and backpatches its Prefix-Varint byte length.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufException">
+            <summary>
+            Exception thrown when an OmniBuf payload or schema violates format invariants.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufOpaque">
+            <summary>
+            Pinned-pointer O(1) header-hop field locators and zero-decode binary field splicing for Opaque views.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufOpaque.TryReadNestedString(System.ReadOnlySpan{System.Byte},System.UInt32,System.UInt32,System.String@)">
+            <summary>
+            Reads a nested string (for example, peer.location.city) in a single pinned pointer pass
+            without decoding unrelated fields or allocating intermediate slices or message objects.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufOpaque.TryReadSubMsgSpan(System.ReadOnlySpan{System.Byte},System.UInt32,System.ReadOnlySpan{System.Byte}@)">
+            <summary>
+            Zero-allocation fast path for reading a single-segment SubMsg field slice directly from <paramref name="packet"/>.
+            Falls back to allocating a concatenated buffer only when the SubMsg field repeats across multiple segments.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufOpaque.SpliceFields(System.ReadOnlySpan{System.Byte},System.UInt64,System.Collections.Generic.HashSet{System.UInt32},System.Action{OmniBuf.OmniBufEncoder,System.UInt32})">
+            <summary>
+            Splices modified fields into an OmniBuf packet without decoding untouched fields.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.IOmniBufDirtyFieldWriter">
+            <summary>
+            Value-type dirty-field writer implemented by source-generated Opaque view structs for zero-allocation splicing.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufSimd">
+            <summary>
+            Hardware SIMD (ARM64 NEON, x86 AVX2/SSE2, cross-platform Vector128 on .NET 8) and 64-bit SWAR
+            (.NET Standard 2.1 / Unity IL2CPP) primitives for ASCII validation, UTF-8/UTF-16 transcoding,
+            canonical bool verification, and 1-byte Prefix-Varint bulk codecs.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufSpanReader">
+            <summary>
+            Pinned pointer cursor for canonical ascending-order fast-path decoding in source-generated codecs.
+            Exposes a safe public API (no unsafe code required in generated files or user assemblies) while
+            eliminating bounds checks across sequential field reads.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.IOmniBufCanonicalDecoder`1">
+            <summary>
+            Value-type decoder adapter implemented by source-generated codecs for zero-overhead monomorphized single-pin decoding.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufWireType">
+            <summary>
+            4-bit self-describing OmniBuf wire types carried in the low nibble of every field tag.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufConstants">
+            <summary>
+            Core constants and bit-level wire helpers for OmniBuf.
+            </summary>
+        </member>
+        <member name="M:OmniBuf.OmniBufConstants.IsValidUtf8(System.ReadOnlySpan{System.Byte})">
+            <summary>
+            Strictly validates RFC 3629 UTF-8 byte sequences (rejecting overlong forms, UTF-16 surrogates, and values above U+10FFFF).
+            </summary>
+        </member>
+        <member name="T:OmniBuf.Utf8OrdinalStringComparer">
+            <summary>
+            Compares UTF-16 strings in exact UTF-8 lexicographical byte order (Unicode scalar value order).
+            </summary>
+        </member>
+        <member name="T:OmniBuf.OmniBufReferenceEqualityComparer">
+            <summary>
+            Reference equality comparer compatible with .NET Standard 2.1 and .NET 8 for cycle detection.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.SchemaMeta">
+            <summary>
+            Self-describing schema metadata stored in Field #0 (Tag = 0x19, SubMsg) of an OmniBuf packet.
+            </summary>
+        </member>
+        <member name="T:OmniBuf.UnmarshalOptions">
+            <summary>
+            Resource limits controlling OmniBuf binary deserialization and structural validation.
+            </summary>
+        </member>
+        <member name="F:OmniBuf.UnmarshalOptions.DefaultMaxMessageBytes">
+            <summary>
+            Default maximum top-level packet byte length (64 MiB).
+            </summary>
+        </member>
+        <member name="F:OmniBuf.UnmarshalOptions.DefaultMaxCollectionElements">
+            <summary>
+            Default maximum element count for a collection (1,000,000).
+            </summary>
+        </member>
+        <member name="F:OmniBuf.UnmarshalOptions.DefaultMaxNestingDepth">
+            <summary>
+            Default maximum container nesting depth (<see cref="F:OmniBuf.OmniBufConstants.MaxNestingDepth"/>).
+            </summary>
+        </member>
+    </members>
+</doc>
