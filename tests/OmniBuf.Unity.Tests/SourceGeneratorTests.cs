@@ -353,4 +353,24 @@ public sealed class SourceGeneratorTests
         Assert.Equal((sbyte)-128, opValid.I8);
         Assert.Equal((short)-32768, opValid.I16);
     }
+
+    [Fact]
+    public void TreeNode_Depth32Submsg_DecodeSucceeds_ReencodeThrowsMaxDepth()
+    {
+        // Crucible regression 0496b18c0f86ef0b: 32 nested primary submessages (leaf id=1 at depth 32).
+        // Unmarshal succeeds (depth 32 <= MaxNestingDepth=32), while Marshal must reject emitting
+        // non-OmitEmpty Children/Branches/Labels containers at depth 33.
+        byte[] depth32 = Convert.FromHexString(
+            "9981997d997999759971996d996999659961995d995999559951994d99499945" +
+            "9941993d993999359931992d992999259921991d991999159911990d990999052103");
+
+        UnityTreeNode node32 = UnityTreeNode.UnmarshalOmniBuf(depth32);
+        Assert.Throws<OmniBufException>(() => UnityTreeNode.MarshalOmniBuf(node32, new MarshalOptions(deterministic: true)));
+
+        // Depth 31 (64 bytes): both decode and re-encode succeed, and output validates cleanly.
+        byte[] depth31 = depth32[2..];
+        UnityTreeNode node31 = UnityTreeNode.UnmarshalOmniBuf(depth31);
+        byte[] reencoded = UnityTreeNode.MarshalOmniBuf(node31, new MarshalOptions(deterministic: true));
+        OmniBufDecoder.ValidateMessage(reencoded);
+    }
 }

@@ -1247,10 +1247,7 @@ namespace OmniBuf.Unity.SourceGenerator
                         }
                         else
                         {
-                            sb.AppendLine($"{ind}    if (__cnt_{f.FieldNumber} > 0 || depth + 1 <= global::OmniBuf.OmniBufConstants.MaxNestingDepth)");
-                            sb.AppendLine($"{ind}    {{");
-                            EmitSequenceEncodeBody(sb, f, $"__seq_{f.FieldNumber}", $"__cnt_{f.FieldNumber}", ind + "        ");
-                            sb.AppendLine($"{ind}    }}");
+                            EmitSequenceEncodeBody(sb, f, $"__seq_{f.FieldNumber}", $"__cnt_{f.FieldNumber}", ind + "    ");
                         }
 
                         sb.AppendLine($"{ind}}}");
@@ -1271,10 +1268,7 @@ namespace OmniBuf.Unity.SourceGenerator
                         }
                         else
                         {
-                            sb.AppendLine($"{ind}    if (__mcnt_{f.FieldNumber} > 0 || depth + 1 <= global::OmniBuf.OmniBufConstants.MaxNestingDepth)");
-                            sb.AppendLine($"{ind}    {{");
-                            EmitMapEncodeBody(sb, f, $"__map_{f.FieldNumber}", $"__mcnt_{f.FieldNumber}", ind + "        ");
-                            sb.AppendLine($"{ind}    }}");
+                            EmitMapEncodeBody(sb, f, $"__map_{f.FieldNumber}", $"__mcnt_{f.FieldNumber}", ind + "    ");
                         }
 
                         sb.AppendLine($"{ind}}}");

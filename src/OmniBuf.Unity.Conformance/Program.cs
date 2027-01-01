@@ -126,58 +126,61 @@ public static class Program
     private static ConformanceResponseFrame HandleAnnotatedStructTier(ConformanceRequestFrame req)
     {
         var opts = new MarshalOptions(selfDescribing: req.SelfDescribing, deterministic: true);
-        try
+        switch (req.MessageType)
         {
-            switch (req.MessageType)
-            {
-                case "omnibuf.bench.PeerUpdate":
+            case "omnibuf.bench.PeerUpdate":
+                {
+                    var msg = new UnityPeerUpdate
                     {
-                        var msg = new UnityPeerUpdate
-                        {
-                            Asn = 999u,
-                            RouterId = "stale",
-                            Active = true,
-                            Tags = new List<string> { "stale" },
-                            Location = new UnityLocation { City = "stale" },
-                        };
-                        UnityPeerUpdate.UnmarshalOmniBuf(req.OmniBufPayload, msg);
-                        return new ConformanceResponseFrame { OmniBufPayload = UnityPeerUpdate.MarshalOmniBuf(msg, opts) };
-                    }
+                        Asn = 999u,
+                        RouterId = "stale",
+                        Active = true,
+                        Tags = new List<string> { "stale" },
+                        Location = new UnityLocation { City = "stale" },
+                    };
+                    try { UnityPeerUpdate.UnmarshalOmniBuf(req.OmniBufPayload, msg); }
+                    catch (OmniBufException ex) { return new ConformanceResponseFrame { ParseError = ex.Message }; }
+                    try { return new ConformanceResponseFrame { OmniBufPayload = UnityPeerUpdate.MarshalOmniBuf(msg, opts) }; }
+                    catch (OmniBufException ex) { return new ConformanceResponseFrame { SerializeError = ex.Message }; }
+                }
 
-                case "omnibuf.conformance.TreeNode":
+            case "omnibuf.conformance.TreeNode":
+                {
+                    UnityTreeNode msg;
+                    try { msg = UnityTreeNode.UnmarshalOmniBuf(req.OmniBufPayload); }
+                    catch (OmniBufException ex) { return new ConformanceResponseFrame { ParseError = ex.Message }; }
+                    try { return new ConformanceResponseFrame { OmniBufPayload = UnityTreeNode.MarshalOmniBuf(msg, opts) }; }
+                    catch (OmniBufException ex) { return new ConformanceResponseFrame { SerializeError = ex.Message }; }
+                }
+
+            case "omnibuf.conformance.NestedCluster":
+                {
+                    UnityNestedCluster msg;
+                    try { msg = UnityNestedCluster.UnmarshalOmniBuf(req.OmniBufPayload); }
+                    catch (OmniBufException ex) { return new ConformanceResponseFrame { ParseError = ex.Message }; }
+                    try { return new ConformanceResponseFrame { OmniBufPayload = UnityNestedCluster.MarshalOmniBuf(msg, opts) }; }
+                    catch (OmniBufException ex) { return new ConformanceResponseFrame { SerializeError = ex.Message }; }
+                }
+
+            case "omnibuf.conformance.TestAllTypes":
+                {
+                    var msg = new UnityTestAllTypes
                     {
-                        UnityTreeNode msg = UnityTreeNode.UnmarshalOmniBuf(req.OmniBufPayload);
-                        return new ConformanceResponseFrame { OmniBufPayload = UnityTreeNode.MarshalOmniBuf(msg, opts) };
-                    }
+                        F1Uint32 = 999u,
+                        F5Bool = true,
+                        F6String = "stale",
+                        F8SubMsg = new UnityAllTypesSubMsg { Id = 999u, Label = "stale", Flag = true, Score = -1L },
+                        F9StringArr = new List<string> { "stale" },
+                        F12MapStrUint = new Dictionary<string, ulong> { ["stale"] = 999UL },
+                    };
+                    try { UnityTestAllTypes.UnmarshalOmniBuf(req.OmniBufPayload, msg); }
+                    catch (OmniBufException ex) { return new ConformanceResponseFrame { ParseError = ex.Message }; }
+                    try { return new ConformanceResponseFrame { OmniBufPayload = UnityTestAllTypes.MarshalOmniBuf(msg, opts) }; }
+                    catch (OmniBufException ex) { return new ConformanceResponseFrame { SerializeError = ex.Message }; }
+                }
 
-                case "omnibuf.conformance.NestedCluster":
-                    {
-                        UnityNestedCluster msg = UnityNestedCluster.UnmarshalOmniBuf(req.OmniBufPayload);
-                        return new ConformanceResponseFrame { OmniBufPayload = UnityNestedCluster.MarshalOmniBuf(msg, opts) };
-                    }
-
-                case "omnibuf.conformance.TestAllTypes":
-                    {
-                        var msg = new UnityTestAllTypes
-                        {
-                            F1Uint32 = 999u,
-                            F5Bool = true,
-                            F6String = "stale",
-                            F8SubMsg = new UnityAllTypesSubMsg { Id = 999u, Label = "stale", Flag = true, Score = -1L },
-                            F9StringArr = new List<string> { "stale" },
-                            F12MapStrUint = new Dictionary<string, ulong> { ["stale"] = 999UL },
-                        };
-                        UnityTestAllTypes.UnmarshalOmniBuf(req.OmniBufPayload, msg);
-                        return new ConformanceResponseFrame { OmniBufPayload = UnityTestAllTypes.MarshalOmniBuf(msg, opts) };
-                    }
-
-                default:
-                    return new ConformanceResponseFrame { Skipped = $"unsupported annotated struct type: {req.MessageType}" };
-            }
-        }
-        catch (OmniBufException ex)
-        {
-            return new ConformanceResponseFrame { ParseError = ex.Message };
+            default:
+                return new ConformanceResponseFrame { Skipped = $"unsupported annotated struct type: {req.MessageType}" };
         }
     }
 }
