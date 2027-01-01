@@ -1,0 +1,14 @@
+{
+  "name": "OmniBuf.Unity.Runtime",
+  "rootNamespace": "OmniBuf.Unity",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
